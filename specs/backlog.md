@@ -25,3 +25,15 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: pick 12 months or contract end in the first Jobs spec that needs a forward view — Deferred by: volkan karaali, 2026-12-23, brief §12, scorecard v1 can show planned lines without a chosen horizon rule if the walking skeleton does not include projections
 - **B-5** — layout-375 measures the error state because availability is not stubbed — Source: spec 0001, VERIFY round 1 (`scripts/layout-375.sh`) — Severity: Low
   — Recommendation: stub loading, empty, and error at 375 CSS pixels in a later spec — Deferred by: auto, 2026-12-23, criterion met on this skeleton; check step is narrower than AC-8
+- **B-6** — EfIdentityStore.cs and Integration.Tests.csproj sit outside the approved plan file list — Source: spec 0002, review round 1 (`src/CompanyScorecard.Infrastructure/Persistence/EfIdentityStore.cs`) — Severity: Low
+  — Recommendation: record Amendment A-3 adding those two paths; do not revert them — Deferred by: volkan karaali, 2026-12-23, Low plan-drift; Medium findings are fixed first
+- **B-7** — HTTP errors use `{ error }` instead of Problem Details (RFC 7807) — Source: spec 0002, review round 1 (`src/CompanyScorecard.Api/Program.cs:145`) — Severity: Low
+  — Recommendation: return Problem Details while keeping the same status codes and non-leaking UI copy — Deferred by: volkan karaali, 2026-12-23, convention gap; no 0002 criterion depends on the envelope
+- **B-8** — Taken-email copy, keyboard reach, and person-name length lack dedicated tests — Source: spec 0002, review round 1 (`web/src/App.tsx:170`) — Severity: Low
+  — Recommendation: add component tests for taken-email copy, labels, and keyboard reach; add a Domain test for person-name length — Deferred by: volkan karaali, 2026-12-23, coverage gap; mapped criteria already have named tests
+- **B-9** — Dead moneyPattern ternary and unused DeleteRefreshTokensForUserAsync remain — Source: spec 0002, review round 1 (`web/src/App.tsx:181`) — Severity: Low
+  — Recommendation: remove the dead ternary; drop or use DeleteRefreshTokensForUserAsync in a later session spec — Deferred by: volkan karaali, 2026-12-23, leftover with no criterion effect
+- **B-10** — CORS allows credentials only from http://localhost:5173 in every environment — Source: spec 0002, review round 1 (`src/CompanyScorecard.Api/Program.cs:51`) — Severity: Info
+  — Recommendation: keep for 0002; make the origin configurable before any non-local host — Deferred by: volkan karaali, 2026-12-23, matches this spec's local Vite origin
+- **B-11** — AC-6 concurrent taken-email path is not independently shown to fail the unique-constraint catch — Source: spec 0002, VERIFY round 1 (`tests/CompanyScorecard.Integration.Tests/Organization_Create_RejectsInvalidAndTakenEmail.cs:42`) — Severity: Low
+  — Recommendation: force the unique-constraint path in a later test; sequential Conflict and the unique index already cover this spec — Deferred by: volkan karaali, 2026-12-23, overlap weakly proved; mapped sequential evidence is enough for 0002

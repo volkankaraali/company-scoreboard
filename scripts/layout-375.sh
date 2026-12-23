@@ -17,7 +17,7 @@ cleanup() {
 
 trap cleanup EXIT INT TERM
 
-npm --prefix "$ROOT/web" run build
+VITE_LAYOUT_PREVIEW=true npm --prefix "$ROOT/web" run build
 build_code=$?
 if [ "$build_code" -ne 0 ]; then
   exit "$build_code"
