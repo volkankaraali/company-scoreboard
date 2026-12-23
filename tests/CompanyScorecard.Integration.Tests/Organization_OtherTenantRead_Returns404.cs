@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Npgsql;
 
 namespace CompanyScorecard.Integration.Tests;
 
@@ -33,5 +34,23 @@ public class Organization_OtherTenantRead_Returns404 : IAsyncLifetime
         Assert.Equal(missingBody, crossBody);
         Assert.DoesNotContain("Notus", crossBody, StringComparison.Ordinal);
         Assert.DoesNotContain(sessionB.TenantId.ToString(), crossBody, StringComparison.OrdinalIgnoreCase);
+
+        await using var connection = new NpgsqlConnection(_host.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            """select "Actor", "Detail" from event_log where "EventType" = 'AuthorizationViolation'""",
+            connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var rows = 0;
+        while (await reader.ReadAsync())
+        {
+            rows++;
+            var detail = reader.GetString(1);
+            Assert.Equal("authenticated", reader.GetString(0));
+            Assert.DoesNotContain("Notus", detail, StringComparison.Ordinal);
+            Assert.DoesNotContain("Boreas", detail, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(2, rows);
     }
 }

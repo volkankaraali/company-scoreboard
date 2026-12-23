@@ -21,4 +21,7 @@ public sealed class EventLogEntry
 
     public static EventLogEntry SignInFailed(Guid id, string email, DateTimeOffset occurredAt) =>
         new(id, tenantId: null, "SignInFailed", email, occurredAt, "sign-in failed");
+
+    public static EventLogEntry AuthorizationViolation(Guid id, string actor, DateTimeOffset occurredAt) =>
+        new(id, tenantId: null, "AuthorizationViolation", actor, occurredAt, "organization read refused");
 }

@@ -2,6 +2,7 @@ using System.Text;
 using CompanyScorecard.Api;
 using CompanyScorecard.Application;
 using CompanyScorecard.Application.Identity;
+using CompanyScorecard.Domain;
 using CompanyScorecard.Infrastructure;
 using CompanyScorecard.Infrastructure.Identity;
 using CompanyScorecard.Infrastructure.Persistence;
@@ -70,6 +71,28 @@ app.Use(async (context, next) =>
         return Task.CompletedTask;
     });
     await next();
+});
+app.Use(async (context, next) =>
+{
+    await next();
+    var path = context.Request.Path;
+    var organizationRead = path.StartsWithSegments("/organization") || path.StartsWithSegments("/organizations");
+    if (!organizationRead)
+    {
+        return;
+    }
+
+    if (context.Response.StatusCode is not (StatusCodes.Status401Unauthorized or StatusCodes.Status404NotFound))
+    {
+        return;
+    }
+
+    var store = context.RequestServices.GetRequiredService<IIdentityStore>();
+    var clock = context.RequestServices.GetRequiredService<IClock>();
+    var actor = context.User.Identity?.IsAuthenticated == true ? "authenticated" : "anonymous";
+    await store.AppendEventAsync(
+        EventLogEntry.AuthorizationViolation(Guid.NewGuid(), actor, clock.UtcNow),
+        context.RequestAborted);
 });
 app.UseCors();
 app.UseAuthentication();
