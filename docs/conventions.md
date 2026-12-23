@@ -64,7 +64,12 @@ rule would have caught it.
 
 ## Enforced by tooling
 
-Until the walking skeleton lands, nothing here is wired. After that, `scripts/check` is
-expected to run at least: backend build, frontend typecheck, lint, unit/architecture tests
-(`[fast]`), and integration tests (full). Architecture tests enforce the forbidden
-dependencies in `docs/architecture.md`.
+`scripts/check` runs these activated steps:
+
+- `[fast]` `backend-restore`, `frontend-ci`, `backend-build`, `frontend-typecheck`,
+  `frontend-lint`, `frontend-unit`, `backend-unit` (`--filter Category=Unit`)
+- full-only `integration` (`--filter Category!=Unit`, one worker) and `layout-375`
+  (one browser worker)
+
+Architecture tests enforce the forbidden dependencies in `docs/architecture.md`.
+k6 stays commented until a later spec.

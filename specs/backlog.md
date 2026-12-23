@@ -23,3 +23,5 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: keep the bootstrap defaults (tight public IP+token limits, 21-day token) until the pilot measures false 429s — Deferred by: volkan karaali, 2026-12-23, brief §12
 - **B-4** — Projection horizon for multi-year and open-ended monthly jobs is undecided — Source: bootstrap 2026-12-23 — Severity: Low
   — Recommendation: pick 12 months or contract end in the first Jobs spec that needs a forward view — Deferred by: volkan karaali, 2026-12-23, brief §12, scorecard v1 can show planned lines without a chosen horizon rule if the walking skeleton does not include projections
+- **B-5** — layout-375 measures the error state because availability is not stubbed — Source: spec 0001, VERIFY round 1 (`scripts/layout-375.sh`) — Severity: Low
+  — Recommendation: stub loading, empty, and error at 375 CSS pixels in a later spec — Deferred by: auto, 2026-12-23, criterion met on this skeleton; check step is narrower than AC-8

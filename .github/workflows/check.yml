@@ -24,10 +24,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The bootstrap workflow may add toolchain setup steps here (e.g. setup-java, setup-node)
-      # to match the commands it writes into scripts/check.conf.
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Install web dependencies from the lockfile
+        run: npm --prefix web ci
+      - name: Install Playwright Chromium for the lockfile
+        run: npx --prefix web playwright install --with-deps chromium
       # --fast is for the inner loop only; CI always runs the full contract (docs/testing.md).
-      - name: Verification contract (skipped while scripts/check.conf does not exist — pre-bootstrap)
+      - name: Verification contract
+        env:
+          ANEW_TARGET_REF: ${{ github.event_name == 'push' && format('origin/{0}', github.event.repository.default_branch) || '' }}
         run: ./scripts/ci check
 
   extension:

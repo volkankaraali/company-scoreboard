@@ -1,0 +1,9 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: scorecard
+      POSTGRES_USER: scorecard
+      POSTGRES_PASSWORD: scorecard
+    ports:
+      - "5432:5432"
