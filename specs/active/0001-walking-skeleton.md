@@ -81,8 +81,8 @@ deliver sign-in, tenant data, quotes, jobs, collections, targets, or real scorec
 
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 |
+| Fix rounds | 1 |
+| Review findings: real / noise / deferred | 2 / 3 / 1 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 |
