@@ -1,6 +1,6 @@
 # Spec 0002 — Identity and tenant
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0002-plan.md`
 - Self-critique: done
@@ -122,33 +122,33 @@ G-1…G-11.
 
 ## Acceptance criteria
 
-- [ ] AC-1 — When the service is available and the user is not signed in, the opening screen shows sign-in (`Giriş yap`) and does not show `Karne için henüz veri yok.`
-- [ ] AC-2 — A person can create an Organization with a name of 1–80 characters, their name of 1–80 characters, a new email, and a password of at least eight characters, and then sees that Organization's empty scorecard: heading `Şirket Karnesi`, the Organization name, `Karne için henüz veri yok.`, and no money amounts.
-- [ ] AC-3 — A person with an existing account can sign in with the correct email and password and sees their Organization's empty scorecard. Letter case in the email does not matter. A reload while signed in still shows that empty scorecard.
-- [ ] AC-4 — After `Çıkış`, the person is not signed in and the opening screen shows sign-in, not the empty scorecard.
-- [ ] AC-5 — An empty email or password, or a wrong email or password, shows `Giriş bilgileri hatalı.` and does not say which field failed; after five failed attempts for that email, a further attempt within fifteen minutes is refused with the same message.
-- [ ] AC-6 — Organization creation with an empty required field, a name outside 1–80 characters after trim, an email that is not an email, or a password shorter than eight characters shows `Bilgileri kontrol edin.` and does not create an Organization; an email that already belongs to an account, including a concurrent second creation with the same email, shows `Bu e-posta kullanılamıyor.`
-- [ ] AC-7 — A person who is not signed in cannot read Organization data.
-- [ ] AC-8 — While availability or the signed-in session is unknown, the opening screen shows `Yükleniyor…`. When the service cannot be reached, it shows `Hizmete şu an ulaşılamıyor.` and no internal detail.
-- [ ] AC-9 — Sign-in, Organization creation, and the signed-in empty scorecard remain readable at 375 CSS pixels width, with no horizontal overflow.
-- [ ] AC-10 — The verification command still exits 0 on a machine that meets the documented prerequisites; the architecture check still fails if the domain layer depends on a framework package; after verification, no process or container started by that run is still alive.
-- [ ] AC-11 — A signed-in user of Organization A who asks for Organization B's record is refused, and the refusal does not reveal that Organization B exists.
-- [ ] AC-12 — A failed sign-in is written to the append-only event record, and that record does not contain the password.
+- [x] AC-1 — When the service is available and the user is not signed in, the opening screen shows sign-in (`Giriş yap`) and does not show `Karne için henüz veri yok.`
+- [x] AC-2 — A person can create an Organization with a name of 1–80 characters, their name of 1–80 characters, a new email, and a password of at least eight characters, and then sees that Organization's empty scorecard: heading `Şirket Karnesi`, the Organization name, `Karne için henüz veri yok.`, and no money amounts.
+- [x] AC-3 — A person with an existing account can sign in with the correct email and password and sees their Organization's empty scorecard. Letter case in the email does not matter. A reload while signed in still shows that empty scorecard.
+- [x] AC-4 — After `Çıkış`, the person is not signed in and the opening screen shows sign-in, not the empty scorecard.
+- [x] AC-5 — An empty email or password, or a wrong email or password, shows `Giriş bilgileri hatalı.` and does not say which field failed; after five failed attempts for that email, a further attempt within fifteen minutes is refused with the same message.
+- [x] AC-6 — Organization creation with an empty required field, a name outside 1–80 characters after trim, an email that is not an email, or a password shorter than eight characters shows `Bilgileri kontrol edin.` and does not create an Organization; an email that already belongs to an account, including a concurrent second creation with the same email, shows `Bu e-posta kullanılamıyor.`
+- [x] AC-7 — A person who is not signed in cannot read Organization data.
+- [x] AC-8 — While availability or the signed-in session is unknown, the opening screen shows `Yükleniyor…`. When the service cannot be reached, it shows `Hizmete şu an ulaşılamıyor.` and no internal detail.
+- [x] AC-9 — Sign-in, Organization creation, and the signed-in empty scorecard remain readable at 375 CSS pixels width, with no horizontal overflow.
+- [x] AC-10 — The verification command still exits 0 on a machine that meets the documented prerequisites; the architecture check still fails if the domain layer depends on a framework package; after verification, no process or container started by that run is still alive.
+- [x] AC-11 — A signed-in user of Organization A who asks for Organization B's record is refused, and the refusal does not reveal that Organization B exists.
+- [x] AC-12 — A failed sign-in is written to the append-only event record, and that record does not contain the password.
 
 ## Definition of Done
 
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 |
+| Fix rounds | 1 |
+| Review findings: real / noise / deferred | 7 / 1 / 6 |
+| Regressions introduced | 0 |
+| Bugs escaped to production | 0 |
