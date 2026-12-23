@@ -1,0 +1,35 @@
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+
+# Secrets — never commit these
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+
+# Node / frontend
+node_modules/
+web/dist/
+coverage/
+
+# Local env and compose leftovers
+.env.local
+
+# Claude Code personal settings (shared settings.json IS committed after init)
+.claude/settings.local.json
+
+# VS Code extension build output (extensions/vscode)
+extensions/vscode/node_modules/
+extensions/vscode/out/
+extensions/vscode/*.vsix
