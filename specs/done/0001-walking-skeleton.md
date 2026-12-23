@@ -1,6 +1,6 @@
 # Spec 0001 — Walking skeleton
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `specs/plans/0001-plan.md`
 - Self-critique: done
@@ -58,24 +58,24 @@ deliver sign-in, tenant data, quotes, jobs, collections, targets, or real scorec
 
 ## Acceptance criteria
 
-- [ ] AC-1 — After the skeleton exists, the verification command exits 0 on a machine that meets the documented prerequisites.
-- [ ] AC-2 — Verification builds the backend and runs its automated tests, including the architecture check.
-- [ ] AC-3 — Verification type-checks, lints, and runs the web app's component tests.
-- [ ] AC-4 — Full verification starts the data stores it needs, proves the running service reports that it is available, and stops those stores before the command ends.
-- [ ] AC-5 — When the service is available, the opening screen shows the heading `Şirket Karnesi` and the message `Karne için henüz veri yok.`, and shows no money amounts.
-- [ ] AC-6 — While availability is unknown, the opening screen shows `Yükleniyor…`.
-- [ ] AC-7 — When the service cannot be reached, the opening screen shows `Hizmete şu an ulaşılamıyor.` and no internal detail.
-- [ ] AC-8 — The opening screen remains readable at 375 CSS pixels width, with no horizontal overflow.
-- [ ] AC-9 — The architecture check fails if the domain layer depends on a framework package.
-- [ ] AC-10 — After verification finishes, no process or container started by that run is still alive.
+- [x] AC-1 — After the skeleton exists, the verification command exits 0 on a machine that meets the documented prerequisites.
+- [x] AC-2 — Verification builds the backend and runs its automated tests, including the architecture check.
+- [x] AC-3 — Verification type-checks, lints, and runs the web app's component tests.
+- [x] AC-4 — Full verification starts the data stores it needs, proves the running service reports that it is available, and stops those stores before the command ends.
+- [x] AC-5 — When the service is available, the opening screen shows the heading `Şirket Karnesi` and the message `Karne için henüz veri yok.`, and shows no money amounts.
+- [x] AC-6 — While availability is unknown, the opening screen shows `Yükleniyor…`.
+- [x] AC-7 — When the service cannot be reached, the opening screen shows `Hizmete şu an ulaşılamıyor.` and no internal detail.
+- [x] AC-8 — The opening screen remains readable at 375 CSS pixels width, with no horizontal overflow.
+- [x] AC-9 — The architecture check fails if the domain layer depends on a framework package.
+- [x] AC-10 — After verification finishes, no process or container started by that run is still alive.
 
 ## Definition of Done
 
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 
