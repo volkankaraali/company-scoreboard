@@ -1,0 +1,35 @@
+html,
+body {
+  margin: 0;
+  max-width: 100%;
+}
+
+#root {
+  max-width: 100%;
+}
+
+.shell {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.shell h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.shell p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.shell:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
