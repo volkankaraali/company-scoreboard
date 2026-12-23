@@ -7,6 +7,10 @@ type ScreenState = 'loading' | 'error' | 'signIn' | 'create' | 'empty'
 const moneyPattern = /(?:₺|\bTL\b|\d{1,3}(?:[.\s]\d{3})*(?:,\d{2})|\d+[.,]\d{2})/
 
 function previewState(): ScreenState | null {
+  if (import.meta.env.VITE_LAYOUT_PREVIEW !== 'true') {
+    return null
+  }
+
   const value = new URLSearchParams(window.location.search).get('ui')
   if (value === 'signIn' || value === 'create' || value === 'empty' || value === 'loading' || value === 'error') {
     return value

@@ -65,6 +65,26 @@ describe('App', () => {
     expect(screen.queryByText('Karne için henüz veri yok.')).not.toBeInTheDocument()
   })
 
+  it('App_WhenUnsignedUiEmptyQuery_ShowsSignIn', async () => {
+    window.history.replaceState({}, '', '/?ui=empty')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        return jsonResponse({ error: 'unauthorized' }, 401)
+      }),
+    )
+
+    render(<App />)
+
+    expect(await screen.findByRole('button', { name: 'Giriş yap' })).toBeInTheDocument()
+    expect(screen.queryByText('Karne için henüz veri yok.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Boreas')).not.toBeInTheDocument()
+  })
+
   it('App_WhenOrganizationCreated_ShowsEmptyScorecardWithoutAmounts', async () => {
     vi.stubGlobal(
       'fetch',
