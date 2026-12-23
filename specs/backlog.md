@@ -35,3 +35,5 @@ fix-2 lands here with `Deferred by: auto`). Nothing lands here without that deci
   — Recommendation: remove the dead ternary; drop or use DeleteRefreshTokensForUserAsync in a later session spec — Deferred by: volkan karaali, 2026-12-23, leftover with no criterion effect
 - **B-10** — CORS allows credentials only from http://localhost:5173 in every environment — Source: spec 0002, review round 1 (`src/CompanyScorecard.Api/Program.cs:51`) — Severity: Info
   — Recommendation: keep for 0002; make the origin configurable before any non-local host — Deferred by: volkan karaali, 2026-12-23, matches this spec's local Vite origin
+- **B-11** — AC-6 concurrent taken-email path is not independently shown to fail the unique-constraint catch — Source: spec 0002, VERIFY round 1 (`tests/CompanyScorecard.Integration.Tests/Organization_Create_RejectsInvalidAndTakenEmail.cs:42`) — Severity: Low
+  — Recommendation: force the unique-constraint path in a later test; sequential Conflict and the unique index already cover this spec — Deferred by: volkan karaali, 2026-12-23, overlap weakly proved; mapped sequential evidence is enough for 0002
