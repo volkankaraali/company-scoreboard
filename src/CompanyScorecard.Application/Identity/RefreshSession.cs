@@ -27,7 +27,7 @@ public sealed class RefreshSession
         }
 
         var user = await _store.FindUserByIdAsync(stored.UserId, cancellationToken);
-        var organization = await _store.FindOrganizationByIdAsync(stored.TenantId, cancellationToken);
+        var organization = await _store.FindOrganizationForSessionAsync(stored.TenantId, cancellationToken);
         if (user is null || organization is null)
         {
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.Unauthorized);

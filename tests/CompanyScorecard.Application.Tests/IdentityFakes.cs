@@ -67,6 +67,9 @@ internal sealed class InMemoryIdentityStore : IIdentityStore
     public Task<Organization?> FindOrganizationByIdAsync(Guid organizationId, CancellationToken cancellationToken) =>
         Task.FromResult(Organizations.SingleOrDefault(organization => organization.Id == organizationId));
 
+    public Task<Organization?> FindOrganizationForSessionAsync(Guid organizationId, CancellationToken cancellationToken) =>
+        FindOrganizationByIdAsync(organizationId, cancellationToken);
+
     public Task<SignInLockout> GetLockoutAsync(string email, CancellationToken cancellationToken)
     {
         if (!Lockouts.TryGetValue(email, out var lockout))

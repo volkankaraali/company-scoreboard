@@ -46,7 +46,7 @@ public sealed class SignIn
         lockout.RecordSuccess();
         await _store.SaveLockoutAsync(lockout, cancellationToken);
 
-        var organization = await _store.FindOrganizationByIdAsync(user.TenantId, cancellationToken);
+        var organization = await _store.FindOrganizationForSessionAsync(user.TenantId, cancellationToken);
         if (organization is null)
         {
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.SignInFailed);

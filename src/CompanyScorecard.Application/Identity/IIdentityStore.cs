@@ -11,6 +11,7 @@ public interface IIdentityStore
     Task<User?> FindUserByEmailAsync(EmailAddress email, CancellationToken cancellationToken);
     Task<User?> FindUserByIdAsync(Guid userId, CancellationToken cancellationToken);
     Task<Organization?> FindOrganizationByIdAsync(Guid organizationId, CancellationToken cancellationToken);
+    Task<Organization?> FindOrganizationForSessionAsync(Guid organizationId, CancellationToken cancellationToken);
     Task<SignInLockout> GetLockoutAsync(string email, CancellationToken cancellationToken);
     Task SaveLockoutAsync(SignInLockout lockout, CancellationToken cancellationToken);
     Task AppendEventAsync(EventLogEntry entry, CancellationToken cancellationToken);
