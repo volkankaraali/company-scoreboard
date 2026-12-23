@@ -33,7 +33,8 @@ Domain depends on no framework.
 
 Tenancy: one database, row isolation. Every business table carries `tenant_id`. The ORM
 global filter refuses a business query with no tenant context. Tenant resolution is by
-subdomain or JWT claim.
+JWT claim in spec 0002; subdomain routing stays out of that spec.
+
 
 CQRS pipeline on every command and query: validation → RBAC → tenant context → telemetry
 → (queries) cache. Commands write; queries read. Scorecard aggregations may be cached in
