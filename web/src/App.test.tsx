@@ -175,6 +175,29 @@ describe('App', () => {
     expect(screen.queryByText('Parola hatalı.')).not.toBeInTheDocument()
   })
 
+  it('App_WhenSignInEmailIsNotAnEmail_ShowsGenericError', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({ error: 'unauthorized' }, 401)
+        }
+        return jsonResponse({ error: 'signInFailed' }, 401)
+      }),
+    )
+
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('E-posta'), { target: { value: 'not-an-email' } })
+    fireEvent.change(screen.getByLabelText('Parola'), { target: { value: 'password1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Giriş yap' }))
+    expect(await screen.findByText('Giriş bilgileri hatalı.')).toBeInTheDocument()
+    expect(screen.queryByText('E-posta hatalı.')).not.toBeInTheDocument()
+  })
+
   it('App_WhenCreationInvalid_ShowsCheckDetails', async () => {
     vi.stubGlobal(
       'fetch',
@@ -195,6 +218,34 @@ describe('App', () => {
 
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Kurum oluştur' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kurumu oluştur' }))
+    expect(await screen.findByText('Bilgileri kontrol edin.')).toBeInTheDocument()
+  })
+
+  it('App_WhenCreationEmailIsNotAnEmail_ShowsCheckDetails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({ error: 'unauthorized' }, 401)
+        }
+        if (url.endsWith('/organizations') && init?.method === 'POST') {
+          return jsonResponse({ error: 'invalid' }, 400)
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Kurum oluştur' }))
+    fireEvent.change(screen.getByLabelText('Kurum adı'), { target: { value: 'Boreas' } })
+    fireEvent.change(screen.getByLabelText('Ad'), { target: { value: 'Ada' } })
+    fireEvent.change(screen.getByLabelText('E-posta'), { target: { value: 'not-an-email' } })
+    fireEvent.change(screen.getByLabelText('Parola'), { target: { value: 'password1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Kurumu oluştur' }))
     expect(await screen.findByText('Bilgileri kontrol edin.')).toBeInTheDocument()
   })

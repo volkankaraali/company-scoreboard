@@ -132,7 +132,7 @@ function App() {
       {state === 'loading' ? <p>Yükleniyor…</p> : null}
       {state === 'error' ? <p>Hizmete şu an ulaşılamıyor.</p> : null}
       {state === 'signIn' ? (
-        <form onSubmit={onSignIn}>
+        <form onSubmit={onSignIn} noValidate>
           <label>
             E-posta
             <input name="email" type="email" autoComplete="username" />
@@ -149,7 +149,7 @@ function App() {
         </form>
       ) : null}
       {state === 'create' ? (
-        <form onSubmit={onCreate}>
+        <form onSubmit={onCreate} noValidate>
           <label>
             Kurum adı
             <input name="organizationName" />
