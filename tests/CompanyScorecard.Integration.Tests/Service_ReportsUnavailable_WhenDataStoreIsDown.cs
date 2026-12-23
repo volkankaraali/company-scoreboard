@@ -15,6 +15,7 @@ public class AvailabilityWhenDataStoreIsDownTests
             builder.UseSetting(
                 "ConnectionStrings:Scorecard",
                 "Host=127.0.0.1;Port=1;Database=scorecard;Username=scorecard;Password=scorecard;Timeout=1");
+            builder.UseSetting("Jwt:SigningKey", "test-only-scorecard-jwt-signing-key-32");
         });
 
         var client = factory.CreateClient();

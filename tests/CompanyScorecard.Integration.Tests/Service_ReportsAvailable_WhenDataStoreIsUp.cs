@@ -24,6 +24,7 @@ public class AvailabilityWhenDataStoreIsUpTests : IAsyncLifetime
         await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("ConnectionStrings:Scorecard", _postgres.GetConnectionString());
+            builder.UseSetting("Jwt:SigningKey", "test-only-scorecard-jwt-signing-key-32");
         });
 
         var client = factory.CreateClient();
