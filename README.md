@@ -34,6 +34,6 @@ npm --prefix web run dev
 The API listens on `http://localhost:5013`. Compose is for local run only; verification
 does not start Compose.
 
-Copy `.env.example` when you need a non-development JWT signing key. Development uses
-the local key in `appsettings.Development.json`. The web app runs at
+Copy `.env.example` to `.env` and export `Jwt__SigningKey` (at least 32 bytes) before
+`dotnet run`. The API fails closed when the key is missing. The web app runs at
 `http://localhost:5173`.
