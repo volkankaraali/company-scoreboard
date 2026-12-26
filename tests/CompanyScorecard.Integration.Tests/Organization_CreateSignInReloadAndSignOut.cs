@@ -20,6 +20,7 @@ public class Organization_CreateSignInReloadAndSignOut : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
         Assert.Equal("Boreas", session?.OrganizationName);
+        Assert.Equal("Owner", session?.Role);
 
         IdentityTestHost.UseBearer(client, session!.AccessToken);
         var current = await client.GetAsync("/organization");

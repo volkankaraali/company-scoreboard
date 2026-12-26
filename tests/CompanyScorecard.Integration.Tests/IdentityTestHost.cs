@@ -40,12 +40,15 @@ internal sealed class IdentityTestHost : IAsyncLifetime
 
     public static void UseBearer(HttpClient client, string accessToken) =>
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+    public static string InvitePath(string token) => $"/invites/{Uri.EscapeDataString(token)}";
 }
 
 internal sealed record SessionBody(
     [property: JsonPropertyName("accessToken")] string AccessToken,
     [property: JsonPropertyName("organizationName")] string OrganizationName,
-    [property: JsonPropertyName("tenantId")] Guid TenantId);
+    [property: JsonPropertyName("tenantId")] Guid TenantId,
+    [property: JsonPropertyName("role")] string Role);
 
 internal sealed record OrganizationBody(
     [property: JsonPropertyName("id")] Guid Id,
