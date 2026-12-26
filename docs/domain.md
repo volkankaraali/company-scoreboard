@@ -28,7 +28,8 @@ the product UI is Turkish. Brief glossary maps TR terms to the names below.
 | Target | Amount for one month and one metric | v1 metric: collected revenue |
 | Actual | Target achievement, flowed from collections | Never entered by hand |
 | Scorecard | Computed opening view: target vs actual, pipeline, income−expense, overdue, projection | A view, not an entity |
-| Public quote link | Time-limited, single-quote token URL for the customer to view and approve | Only anonymous internet surface |
+| Public quote link | Time-limited, single-quote token URL for the customer to view and approve | Only anonymous customer surface |
+| Invite link | Time-limited, single-use Identity URL that lets an invited person join one Organization | Token-bound Identity surface; not a customer surface |
 | EventLog | Append-only record of domain and security events | Not editable history |
 | Period | Calendar month `YYYY-MM` | Quarter and year roll up from months |
 
@@ -68,7 +69,8 @@ areas every gate stays the human's.
 
 - **Tenant isolation** — another organization's quotes, jobs, or amounts must never leak.
 - **Identity and access** — sign-in, tokens, the four roles, and RBAC.
-- **Public quote link** — the only anonymous internet surface: token, approval, rate limit.
+- **Public quote link** — the only anonymous customer surface: token, approval, rate limit.
+- **Invite accept** — a second token-bound Identity surface, reachable without sign-in; it is not a customer surface.
 - **Money figures** — contract amounts, collections, targets, and scorecard numbers.
 - **Personal data** — user email and customer contact details.
 - **Excel import** — bulk intake, including formula-injection risk.

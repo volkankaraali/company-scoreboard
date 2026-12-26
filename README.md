@@ -32,7 +32,8 @@ npm --prefix web run dev
 ```
 
 The API listens on `http://localhost:5013`. Compose is for local run only; verification
-does not start Compose.
+does not start Compose. An Owner invites colleagues from `Üyeler`; the invitee opens
+`/?davet=<token>` while signed out, enters a name and password, and joins that Organization.
 
 Copy `.env.example` to `.env` and export `Jwt__SigningKey` (at least 32 bytes) before
 `dotnet run`. The API fails closed when the key is missing. The web app runs at

@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import playwrightConfig from '../playwright.config.ts'
 
 const baseUrl = process.env.LAYOUT_375_URL ?? 'http://127.0.0.1:4173'
-const screens = ['signIn', 'create', 'empty'] as const
+const screens = ['signIn', 'create', 'empty', 'members', 'inviteAccept', 'inviteInvalid', 'inviteRateLimited'] as const
 
 const browser = await chromium.launch({ headless: true })
 try {

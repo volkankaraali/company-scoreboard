@@ -29,12 +29,12 @@ Login has a brute-force threshold and account lockout. TLS everywhere.
 
 **Authorization (v1 RBAC):**
 
-| Role | Quotes | Jobs / revenue | Expenses | Targets | Scorecard |
-|---|---|---|---|---|---|
-| Owner | all | all | all | write | all |
-| Sales | own quotes | read | — | — | read |
-| Finance | read | record collections | all | — | read |
-| Viewer | — | — | — | — | read |
+| Role | Quotes | Jobs / revenue | Expenses | Targets | Scorecard | Members / invites |
+|---|---|---|---|---|---|---|
+| Owner | all | all | all | write | all | all |
+| Sales | own quotes | read | — | — | read | none |
+| Finance | read | record collections | all | — | read | none |
+| Viewer | — | — | — | — | read | none |
 
 A resource that belongs to another tenant, or that the caller may not see, returns **404**.
 

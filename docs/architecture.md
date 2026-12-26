@@ -45,7 +45,8 @@ expense, or target for that period. The quote pipeline is not cached.
 
 - A module may call another module only through that module's public application contract.
 - Scorecard and reports read; they never write another module's data.
-- PublicQuotes is the only internet-facing anonymous surface. It does not share the internal
+- PublicQuotes is the only anonymous customer surface. Invite accept is a second token-bound
+  Identity surface, reachable without sign-in. PublicQuotes does not share the internal
   API's authentication scheme. Internal modules do not call public token endpoints.
 - Cross-module side effects that must be recorded (status change, revision, target edit,
   public view/approval) append to EventLog. EventLog is not a bus for business logic.
