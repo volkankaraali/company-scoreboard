@@ -151,6 +151,9 @@ internal sealed class InMemoryIdentityStore : IIdentityStore
         return Task.CompletedTask;
     }
 
+    public Task<T> WithTenantMemberLockAsync<T>(Guid tenantId, Func<Task<T>> action, CancellationToken cancellationToken) =>
+        action();
+
     public Task<bool> PendingInvitationExistsAsync(Guid tenantId, EmailAddress email, CancellationToken cancellationToken) =>
         Task.FromResult(Invitations.Any(invitation =>
             invitation.TenantId == tenantId &&

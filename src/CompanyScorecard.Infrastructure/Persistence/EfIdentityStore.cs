@@ -172,6 +172,18 @@ public sealed class EfIdentityStore : IIdentityStore
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<T> WithTenantMemberLockAsync<T>(Guid tenantId, Func<Task<T>> action, CancellationToken cancellationToken)
+    {
+        _db.EnsureTenantContextForBusinessQuery();
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        await _db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT \"Id\" FROM users WHERE \"TenantId\" = {tenantId} FOR UPDATE",
+            cancellationToken);
+        var result = await action();
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
     public Task<bool> PendingInvitationExistsAsync(Guid tenantId, EmailAddress email, CancellationToken cancellationToken)
     {
         _db.EnsureTenantContextForBusinessQuery();

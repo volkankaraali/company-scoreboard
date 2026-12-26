@@ -23,6 +23,7 @@ public interface IIdentityStore
     Task<IReadOnlyList<User>> ListMembersAsync(CancellationToken cancellationToken);
     Task<int> CountOwnersAsync(Guid tenantId, CancellationToken cancellationToken);
     Task SaveUserAsync(User user, CancellationToken cancellationToken);
+    Task<T> WithTenantMemberLockAsync<T>(Guid tenantId, Func<Task<T>> action, CancellationToken cancellationToken);
     Task<bool> PendingInvitationExistsAsync(Guid tenantId, EmailAddress email, CancellationToken cancellationToken);
     Task<Invitation?> FindPendingInvitationByEmailAsync(Guid tenantId, EmailAddress email, CancellationToken cancellationToken);
     Task AddInvitationAsync(Invitation invitation, CancellationToken cancellationToken);

@@ -63,4 +63,34 @@ public class MemberRole_ChangeRefreshAndLastOwner : IAsyncLifetime
         IdentityTestHost.UseBearer(sales, refreshedSession!.AccessToken);
         Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync("/members")).StatusCode);
     }
+
+    [Fact]
+    public async Task MemberRole_ConcurrentOwnerDemotions_KeepAtLeastOneOwner()
+    {
+        var ownerClient = _host.CreateClient();
+        var created = await IdentityApi.CreateOrganizationAsync(ownerClient, "Boreas", "Ada", "ada@example.com", "password1");
+        var ownerSession = await created.Content.ReadFromJsonAsync<SessionBody>();
+        IdentityTestHost.UseBearer(ownerClient, ownerSession!.AccessToken);
+
+        var inviteOwner = await ownerClient.PostAsJsonAsync("/invitations", new { email = "beste@example.com", role = "Owner" });
+        var inviteBody = await inviteOwner.Content.ReadFromJsonAsync<CreatedInviteBody>();
+        var second = _host.CreateClient();
+        var accepted = await second.PostAsJsonAsync($"{IdentityTestHost.InvitePath(inviteBody!.Token)}/accept", new { name = "Beste", password = "password1" });
+        var secondSession = await accepted.Content.ReadFromJsonAsync<SessionBody>();
+        IdentityTestHost.UseBearer(second, secondSession!.AccessToken);
+
+        var listed = await ownerClient.GetFromJsonAsync<MembersBody>("/members");
+        var adaId = listed!.Members.Single(member => member.Email == "ada@example.com").Id;
+        var besteId = listed.Members.Single(member => member.Email == "beste@example.com").Id;
+
+        var demoteBeste = ownerClient.PostAsJsonAsync($"/members/{besteId}/role", new { role = "Sales" });
+        var demoteAda = second.PostAsJsonAsync($"/members/{adaId}/role", new { role = "Sales" });
+        var results = await Task.WhenAll(demoteBeste, demoteAda);
+
+        Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        var after = await ownerClient.GetFromJsonAsync<MembersBody>("/members");
+        Assert.Equal(1, after!.Members.Count(member => member.Role == "Owner"));
+        Assert.Equal(2, after.Members.Length);
+    }
 }

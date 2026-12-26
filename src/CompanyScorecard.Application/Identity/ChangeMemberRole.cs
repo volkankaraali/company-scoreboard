@@ -30,7 +30,19 @@ public sealed class ChangeMemberRole
             return IdentityResult<MemberView>.Fail(IdentityOutcome.InvalidInput);
         }
 
-        var member = await _store.FindUserByIdAsync(command.MemberId, cancellationToken);
+        return await _store.WithTenantMemberLockAsync(
+            _tenant.TenantId,
+            () => ChangeUnderLockAsync(command.MemberId, role, access.Owner, cancellationToken),
+            cancellationToken);
+    }
+
+    private async Task<IdentityResult<MemberView>> ChangeUnderLockAsync(
+        Guid memberId,
+        string role,
+        User owner,
+        CancellationToken cancellationToken)
+    {
+        var member = await _store.FindUserByIdAsync(memberId, cancellationToken);
         if (member is null || member.TenantId != _tenant.TenantId)
         {
             return IdentityResult<MemberView>.Fail(IdentityOutcome.NotFound);
@@ -47,7 +59,7 @@ public sealed class ChangeMemberRole
 
         await _store.SaveUserAsync(updated!, cancellationToken);
         await _store.AppendEventAsync(
-            EventLogEntry.MemberRoleChanged(Guid.NewGuid(), _tenant.TenantId, access.Owner.Email.Value, _clock.UtcNow),
+            EventLogEntry.MemberRoleChanged(Guid.NewGuid(), _tenant.TenantId, owner.Email.Value, _clock.UtcNow),
             cancellationToken);
         return IdentityResult<MemberView>.Ok(new MemberView(updated!.Id, updated.Name, updated.Email.Value, updated.Role));
     }
