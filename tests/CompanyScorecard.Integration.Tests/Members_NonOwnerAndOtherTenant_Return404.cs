@@ -32,9 +32,21 @@ public class Members_NonOwnerAndOtherTenant_Return404 : IAsyncLifetime
         Assert.DoesNotContain("ada@example.com", salesBody, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, (await sales.PostAsJsonAsync("/invitations", new { email = "x@example.com", role = "Viewer" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await sales.PostAsync($"/invitations/{salesInviteBody.Id}/revoke", content: null)).StatusCode);
+        var ownerMembers = await ownerA.GetFromJsonAsync<MembersBody>("/members");
+        var salesMemberId = ownerMembers!.Members.Single(member => member.Email == "can@example.com").Id;
+        var salesRoleChange = await sales.PostAsJsonAsync($"/members/{salesMemberId}/role", new { role = "Viewer" });
+        var salesRoleBody = await salesRoleChange.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.NotFound, salesRoleChange.StatusCode);
+        Assert.DoesNotContain("ada@example.com", salesRoleBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("can@example.com", salesRoleBody, StringComparison.Ordinal);
 
         var unsigned = _host.CreateClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await unsigned.GetAsync("/members")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await unsigned.PostAsJsonAsync("/invitations", new { email = "x@example.com", role = "Viewer" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await unsigned.PostAsync($"/invitations/{salesInviteBody.Id}/revoke", content: null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await unsigned.PostAsJsonAsync($"/members/{salesMemberId}/role", new { role = "Viewer" })).StatusCode);
+        var unsignedBody = await (await unsigned.GetAsync("/members")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("ada@example.com", unsignedBody, StringComparison.Ordinal);
 
         var pendingInvite = await ownerA.PostAsJsonAsync("/invitations", new { email = "deniz@example.com", role = "Finance" });
         var pendingBody = await pendingInvite.Content.ReadFromJsonAsync<CreatedInviteBody>();

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Npgsql;
 
 namespace CompanyScorecard.Integration.Tests;
 
@@ -90,5 +91,37 @@ public class Invitation_InvalidRevokedExpiredAndRateLimited : IAsyncLifetime
         {
             await previewHost.DisposeAsync();
         }
+    }
+
+    [Fact]
+    public async Task Invitation_Expired_RefuseWithoutCreatingAccount()
+    {
+        var ownerClient = _host.CreateClient();
+        var created = await IdentityApi.CreateOrganizationAsync(ownerClient, "Boreas", "Ada", "ada@example.com", "password1");
+        var ownerSession = await created.Content.ReadFromJsonAsync<SessionBody>();
+        IdentityTestHost.UseBearer(ownerClient, ownerSession!.AccessToken);
+        var invite = await ownerClient.PostAsJsonAsync("/invitations", new { email = "suresi@example.com", role = "Viewer" });
+        var inviteBody = await invite.Content.ReadFromJsonAsync<CreatedInviteBody>();
+        Assert.Equal(HttpStatusCode.OK, invite.StatusCode);
+
+        await using var connection = new NpgsqlConnection(_host.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            """update invitations set "ExpiresAt" = now() - interval '1 minute' where "Id" = @id""",
+            connection);
+        command.Parameters.AddWithValue("id", inviteBody!.Id);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync());
+
+        var preview = await ownerClient.GetAsync(IdentityTestHost.InvitePath(inviteBody.Token));
+        var previewBody = await preview.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.NotFound, preview.StatusCode);
+        Assert.DoesNotContain("Boreas", previewBody, StringComparison.Ordinal);
+
+        var guest = _host.CreateClient();
+        var accept = await guest.PostAsJsonAsync($"{IdentityTestHost.InvitePath(inviteBody.Token)}/accept", new { name = "Suresi", password = "password1" });
+        Assert.Equal(HttpStatusCode.NotFound, accept.StatusCode);
+        var members = await ownerClient.GetFromJsonAsync<MembersBody>("/members");
+        Assert.DoesNotContain(members!.Members, member => member.Email == "suresi@example.com");
+        Assert.DoesNotContain(members.PendingInvitations, row => row.Email == "suresi@example.com");
     }
 }

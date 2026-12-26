@@ -25,10 +25,13 @@ public class Invitation_OwnerCreatesAndInviteeJoins : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, invite.StatusCode);
         Assert.False(string.IsNullOrWhiteSpace(inviteBody?.Token));
 
+        var laterInvite = await ownerClient.PostAsJsonAsync("/invitations", new { email = "deniz@example.com", role = "Finance" });
+        Assert.Equal(HttpStatusCode.OK, laterInvite.StatusCode);
         var members = await ownerClient.GetFromJsonAsync<MembersBody>("/members");
         Assert.Contains(members!.PendingInvitations, row => row.Email == "can@example.com" && row.Token == inviteBody!.Token);
         Assert.Equal("Ada", members.Members[0].Name);
         Assert.Equal("Owner", members.Members[0].Role);
+        Assert.Equal(new[] { "can@example.com", "deniz@example.com" }, members.PendingInvitations.Select(row => row.Email).ToArray());
 
         var previewClient = _host.CreateClient();
         var preview = await previewClient.GetAsync(IdentityTestHost.InvitePath(inviteBody!.Token));
@@ -52,9 +55,27 @@ public class Invitation_OwnerCreatesAndInviteeJoins : IAsyncLifetime
         var reloaded = await reload.Content.ReadFromJsonAsync<SessionBody>();
         Assert.Equal(HttpStatusCode.OK, reload.StatusCode);
         Assert.Equal("Sales", reloaded?.Role);
+        var salesOrg = await previewClient.GetFromJsonAsync<OrganizationBody>("/organization");
+        Assert.Equal("Boreas", salesOrg?.Name);
+        var salesSignOut = await previewClient.PostAsync("/session/sign-out", content: null);
+        Assert.Equal(HttpStatusCode.NoContent, salesSignOut.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await previewClient.PostAsync("/session/refresh", content: null)).StatusCode);
+
+        var salesSignIn = _host.CreateClient();
+        var salesSignedIn = await salesSignIn.PostAsJsonAsync("/session", new { email = "can@example.com", password = "password1" });
+        var salesSignedInSession = await salesSignedIn.Content.ReadFromJsonAsync<SessionBody>();
+        Assert.Equal(HttpStatusCode.OK, salesSignedIn.StatusCode);
+        Assert.Equal("Sales", salesSignedInSession?.Role);
 
         var secondAccept = await previewClient.PostAsJsonAsync($"{IdentityTestHost.InvitePath(inviteBody.Token)}/accept", new { name = "Can", password = "password1" });
         Assert.Equal(HttpStatusCode.NotFound, secondAccept.StatusCode);
+
+        await InviteJoinSignInReloadAndSignOutAsync(ownerClient, "zeynep@example.com", "Zeynep", "Owner");
+        await InviteJoinSignInReloadAndSignOutAsync(ownerClient, "beste@example.com", "Beste", "Finance");
+        await InviteJoinSignInReloadAndSignOutAsync(ownerClient, "izleyici@example.com", "Ipek", "Viewer");
+        var ordered = await ownerClient.GetFromJsonAsync<MembersBody>("/members");
+        Assert.Equal(new[] { "Ada", "Zeynep", "Beste", "Can", "Ipek" }, ordered!.Members.Select(member => member.Name).ToArray());
+        Assert.Equal(new[] { "Owner", "Owner", "Finance", "Sales", "Viewer" }, ordered.Members.Select(member => member.Role).ToArray());
 
         var taken = await ownerClient.PostAsJsonAsync("/invitations", new { email = "can@example.com", role = "Viewer" });
         Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);
@@ -83,6 +104,35 @@ public class Invitation_OwnerCreatesAndInviteeJoins : IAsyncLifetime
         var results = await Task.WhenAll(first, second);
         Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.OK));
         Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.NotFound));
+    }
+
+    private async Task InviteJoinSignInReloadAndSignOutAsync(HttpClient ownerClient, string email, string name, string role)
+    {
+        var invite = await ownerClient.PostAsJsonAsync("/invitations", new { email, role });
+        var inviteBody = await invite.Content.ReadFromJsonAsync<CreatedInviteBody>();
+        Assert.Equal(HttpStatusCode.OK, invite.StatusCode);
+        var guest = _host.CreateClient();
+        var accepted = await guest.PostAsJsonAsync($"{IdentityTestHost.InvitePath(inviteBody!.Token)}/accept", new { name, password = "password1" });
+        var acceptedSession = await accepted.Content.ReadFromJsonAsync<SessionBody>();
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Equal(role, acceptedSession?.Role);
+
+        var signInClient = _host.CreateClient();
+        var signIn = await signInClient.PostAsJsonAsync("/session", new { email, password = "password1" });
+        var session = await signIn.Content.ReadFromJsonAsync<SessionBody>();
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+        Assert.Equal(role, session?.Role);
+        IdentityTestHost.UseBearer(signInClient, session!.AccessToken);
+        var organization = await signInClient.GetFromJsonAsync<OrganizationBody>("/organization");
+        Assert.Equal("Boreas", organization?.Name);
+        var reload = await signInClient.PostAsync("/session/refresh", content: null);
+        var reloaded = await reload.Content.ReadFromJsonAsync<SessionBody>();
+        Assert.Equal(HttpStatusCode.OK, reload.StatusCode);
+        Assert.Equal(role, reloaded?.Role);
+        IdentityTestHost.UseBearer(signInClient, reloaded!.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await signInClient.GetAsync("/organization")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await signInClient.PostAsync("/session/sign-out", content: null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await signInClient.PostAsync("/session/refresh", content: null)).StatusCode);
     }
 
     [Fact]

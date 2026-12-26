@@ -62,6 +62,21 @@ public class MemberRole_ChangeRefreshAndLastOwner : IAsyncLifetime
         Assert.Equal("Finance", refreshedSession?.Role);
         IdentityTestHost.UseBearer(sales, refreshedSession!.AccessToken);
         Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync("/members")).StatusCode);
+
+        var ownRole = await ownerClient.PostAsJsonAsync($"/members/{ownerId}/role", new { role = "Sales" });
+        var ownRoleBody = await ownRole.Content.ReadFromJsonAsync<MemberBody>();
+        Assert.Equal(HttpStatusCode.OK, ownRole.StatusCode);
+        Assert.Equal("Sales", ownRoleBody?.Role);
+        Assert.Equal(HttpStatusCode.OK, (await ownerClient.GetAsync("/members")).StatusCode);
+        var ownerRefresh = await ownerClient.PostAsync("/session/refresh", content: null);
+        var ownerAfterOwnChange = await ownerRefresh.Content.ReadFromJsonAsync<SessionBody>();
+        Assert.Equal("Sales", ownerAfterOwnChange?.Role);
+        IdentityTestHost.UseBearer(ownerClient, ownerAfterOwnChange!.AccessToken);
+        Assert.Equal(HttpStatusCode.NotFound, (await ownerClient.GetAsync("/members")).StatusCode);
+        IdentityTestHost.UseBearer(second, secondSession!.AccessToken);
+        var remaining = await second.GetFromJsonAsync<MembersBody>("/members");
+        Assert.Equal("Sales", remaining!.Members.Single(member => member.Email == "ada@example.com").Role);
+        Assert.Contains(remaining.Members, member => member.Email == "beste@example.com" && member.Role == "Owner");
     }
 
     [Fact]

@@ -315,12 +315,18 @@ describe('App', () => {
         }
         if (url.endsWith('/members')) {
           return jsonResponse({
-            members: [{ id: 'm1', name: 'Ada', email: 'ada@example.com', role: 'Owner' }],
-            pendingInvitations: url.includes('after')
-              ? []
-              : init?.method === 'POST'
+            members: [
+              { id: 'm1', name: 'Ada', email: 'ada@example.com', role: 'Owner' },
+              { id: 'm2', name: 'Zeynep', email: 'zeynep@example.com', role: 'Owner' },
+              { id: 'm3', name: 'Can', email: 'can@example.com', role: 'Sales' },
+            ],
+            pendingInvitations:
+              init?.method === 'POST'
                 ? []
-                : [{ id: 'i1', email: 'can@example.com', role: 'Sales', token: 'invite-token' }],
+                : [
+                    { id: 'i1', email: 'deniz@example.com', role: 'Finance', token: 'invite-token' },
+                    { id: 'i2', email: 'efe@example.com', role: 'Viewer', token: 'later-token' },
+                  ],
           })
         }
         if (url.endsWith('/invitations') && init?.method === 'POST') {
@@ -341,6 +347,12 @@ describe('App', () => {
 
     expect(await screen.findByText(/davet=invite-token/)).toBeInTheDocument()
     expect(screen.getByText(/can@example.com/)).toBeInTheDocument()
+    const memberItems = screen.getAllByRole('listitem').map((item) => item.textContent ?? '')
+    expect(memberItems[0]).toContain('Ada')
+    expect(memberItems[1]).toContain('Zeynep')
+    expect(memberItems[2]).toContain('Can')
+    expect(memberItems[3]).toContain('deniz@example.com')
+    expect(memberItems[4]).toContain('efe@example.com')
     expect(screen.getAllByRole('button', { name: 'Bağlantıyı kopyala' }).length).toBeGreaterThan(0)
     fireEvent.click(screen.getAllByRole('button', { name: 'Bağlantıyı kopyala' })[0])
     expect(await screen.findByText('Bağlantı kopyalandı.')).toBeInTheDocument()
@@ -430,6 +442,35 @@ describe('App', () => {
 
     render(<App />)
     expect(await screen.findByText('Bu davet kullanılamıyor.')).toBeInTheDocument()
+  })
+
+  it('App_WhenInviteAcceptInvalid_ShowsCheckDetails', async () => {
+    window.history.replaceState({}, '', '/?davet=invite-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({ error: 'unauthorized' }, 401)
+        }
+        if (url.includes('/invites/') && init?.method !== 'POST') {
+          return jsonResponse({ organizationName: 'Boreas', email: 'can@example.com', role: 'Sales' })
+        }
+        if (url.includes('/invites/') && init?.method === 'POST') {
+          return jsonResponse({ error: 'invalid' }, 400)
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Daveti kabul et' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Katıl' }))
+    expect(await screen.findByText('Bilgileri kontrol edin.')).toBeInTheDocument()
+    expect(screen.queryByText('Karne için henüz veri yok.')).not.toBeInTheDocument()
   })
 
   it('App_WhenInvitePreviewRateLimited_ShowsRetryLater', async () => {
@@ -562,28 +603,30 @@ describe('App', () => {
 
   it('App_WhenSignedInOpensInvite_AsksToSignOut', async () => {
     window.history.replaceState({}, '', '/?davet=invite-token')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: RequestInfo) => {
-        const url = String(input)
-        if (url.endsWith('/availability')) {
-          return jsonResponse({ status: 'available' })
-        }
-        if (url.endsWith('/session/refresh')) {
-          return jsonResponse({
-            accessToken: 'token',
-            organizationName: 'Boreas',
-            tenantId: '11111111-1111-1111-1111-111111111111',
-            role: 'Owner',
-          })
-        }
-        return jsonResponse({ error: 'notFound' }, 404)
-      }),
-    )
+    const fetchMock = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+      void init
+      const url = String(input)
+      if (url.endsWith('/availability')) {
+        return jsonResponse({ status: 'available' })
+      }
+      if (url.endsWith('/session/refresh')) {
+        return jsonResponse({
+          accessToken: 'token',
+          organizationName: 'Boreas',
+          tenantId: '11111111-1111-1111-1111-111111111111',
+          role: 'Owner',
+        })
+      }
+      return jsonResponse({ error: 'notFound' }, 404)
+    })
+    vi.stubGlobal('fetch', fetchMock)
 
     render(<App />)
     expect(await screen.findByText('Daveti kabul etmek için önce çıkış yapın.')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Daveti kabul et' })).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes('/invites/') && init?.method === 'POST')).toBe(
+      false,
+    )
   })
 
   it('App_WhenInviteAcceptRateLimited_ShowsRetryLater', async () => {
