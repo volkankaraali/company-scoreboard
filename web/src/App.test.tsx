@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import App from './App.tsx'
@@ -101,6 +101,7 @@ describe('App', () => {
             accessToken: 'token',
             organizationName: 'Boreas',
             tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Owner',
           })
         }
         return jsonResponse({ error: 'notFound' }, 404)
@@ -133,6 +134,7 @@ describe('App', () => {
             accessToken: 'token',
             organizationName: 'Boreas',
             tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Owner',
           })
         }
         return jsonResponse({ error: 'notFound' }, 404)
@@ -158,6 +160,7 @@ describe('App', () => {
             accessToken: 'token',
             organizationName: 'Boreas',
             tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Owner',
           })
         }
         if (url.endsWith('/session/sign-out')) {
@@ -268,5 +271,363 @@ describe('App', () => {
     fireEvent.change(screen.getByLabelText('Parola'), { target: { value: 'password1' } })
     fireEvent.click(screen.getByRole('button', { name: 'Kurumu oluştur' }))
     expect(await screen.findByText('Bilgileri kontrol edin.')).toBeInTheDocument()
+  })
+
+  it('App_WhenInviteUnknown_ShowsLoading', () => {
+    window.history.replaceState({}, '', '/?davet=pending-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({ error: 'unauthorized' }, 401)
+        }
+        return new Promise(() => undefined)
+      }),
+    )
+
+    render(<App />)
+
+    expect(screen.getByText('Yükleniyor…')).toBeInTheDocument()
+    expect(screen.queryByText('Bu davet kullanılamıyor.')).not.toBeInTheDocument()
+  })
+
+  it('App_WhenOwnerCreatesInvite_ShowsCopyableLinkAndPendingRow', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({
+            accessToken: 'token',
+            organizationName: 'Boreas',
+            tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Owner',
+          })
+        }
+        if (url.endsWith('/members')) {
+          return jsonResponse({
+            members: [{ id: 'm1', name: 'Ada', email: 'ada@example.com', role: 'Owner' }],
+            pendingInvitations: url.includes('after')
+              ? []
+              : init?.method === 'POST'
+                ? []
+                : [{ id: 'i1', email: 'can@example.com', role: 'Sales', token: 'invite-token' }],
+          })
+        }
+        if (url.endsWith('/invitations') && init?.method === 'POST') {
+          return jsonResponse({ id: 'i1', email: 'can@example.com', role: 'Sales', token: 'invite-token' })
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Üyeler' }))
+    expect(await screen.findByRole('heading', { name: 'Üyeler' })).toBeInTheDocument()
+    const inviteForm = screen.getByRole('button', { name: 'Davet oluştur' }).closest('form')
+    expect(inviteForm).not.toBeNull()
+    fireEvent.change(within(inviteForm!).getByLabelText('E-posta'), { target: { value: 'can@example.com' } })
+    fireEvent.change(within(inviteForm!).getByLabelText('Rol'), { target: { value: 'Sales' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Davet oluştur' }))
+
+    expect(await screen.findByText(/davet=invite-token/)).toBeInTheDocument()
+    expect(screen.getByText(/can@example.com/)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Bağlantıyı kopyala' }).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Bağlantıyı kopyala' })[0])
+    expect(await screen.findByText('Bağlantı kopyalandı.')).toBeInTheDocument()
+  })
+
+  it('App_WhenInviteAccepted_ShowsEmptyScorecardForRole', async () => {
+    window.history.replaceState({}, '', '/?davet=invite-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({ error: 'unauthorized' }, 401)
+        }
+        if (url.includes('/invites/') && init?.method !== 'POST') {
+          return jsonResponse({ organizationName: 'Boreas', email: 'can@example.com', role: 'Sales' })
+        }
+        if (url.includes('/invites/') && init?.method === 'POST') {
+          return jsonResponse({
+            accessToken: 'token',
+            organizationName: 'Boreas',
+            tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Sales',
+          })
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Daveti kabul et' })).toBeInTheDocument()
+    expect(screen.getByText('Boreas')).toBeInTheDocument()
+    expect(screen.getByText('can@example.com')).toBeInTheDocument()
+    expect(screen.getByText('Satış')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Ad'), { target: { value: 'Can' } })
+    fireEvent.change(screen.getByLabelText('Parola'), { target: { value: 'password1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Katıl' }))
+
+    expect(await screen.findByText('Karne için henüz veri yok.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Üyeler' })).not.toBeInTheDocument()
+    expect(document.body.textContent ?? '').not.toMatch(moneyPattern)
+  })
+
+  it('App_WhenNonOwnerSignedIn_HidesMembers', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({
+            accessToken: 'token',
+            organizationName: 'Boreas',
+            tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Viewer',
+          })
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    expect(await screen.findByText('Karne için henüz veri yok.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Üyeler' })).not.toBeInTheDocument()
+  })
+
+  it('App_WhenInviteInvalid_ShowsUnavailable', async () => {
+    window.history.replaceState({}, '', '/?davet=bad-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({ error: 'unauthorized' }, 401)
+        }
+        return jsonResponse({ error: 'inviteUnavailable' }, 404)
+      }),
+    )
+
+    render(<App />)
+    expect(await screen.findByText('Bu davet kullanılamıyor.')).toBeInTheDocument()
+  })
+
+  it('App_WhenInviteFormInvalid_ShowsCheckDetails', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({
+            accessToken: 'token',
+            organizationName: 'Boreas',
+            tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Owner',
+          })
+        }
+        if (url.endsWith('/members')) {
+          return jsonResponse({
+            members: [{ id: 'm1', name: 'Ada', email: 'ada@example.com', role: 'Owner' }],
+            pendingInvitations: [],
+          })
+        }
+        if (url.endsWith('/invitations') && init?.method === 'POST') {
+          return jsonResponse({ error: 'invalid' }, 400)
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Üyeler' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Davet oluştur' }))
+    expect(await screen.findByText('Bilgileri kontrol edin.')).toBeInTheDocument()
+  })
+
+  it('App_WhenInviteEmailTaken_ShowsTakenCopy', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({
+            accessToken: 'token',
+            organizationName: 'Boreas',
+            tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Owner',
+          })
+        }
+        if (url.endsWith('/members')) {
+          return jsonResponse({
+            members: [{ id: 'm1', name: 'Ada', email: 'ada@example.com', role: 'Owner' }],
+            pendingInvitations: [],
+          })
+        }
+        if (url.endsWith('/invitations') && init?.method === 'POST') {
+          return jsonResponse({ error: 'emailTaken' }, 409)
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Üyeler' }))
+    fireEvent.change(await screen.findByLabelText('E-posta'), { target: { value: 'ada@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Davet oluştur' }))
+    expect(await screen.findByText('Bu e-posta kullanılamıyor.')).toBeInTheDocument()
+    expect(screen.queryByText(/Notus|başka kurum/i)).not.toBeInTheDocument()
+  })
+
+  it('App_WhenLastOwnerRoleChange_ShowsKeepOwner', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({
+            accessToken: 'token',
+            organizationName: 'Boreas',
+            tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Owner',
+          })
+        }
+        if (url.endsWith('/members')) {
+          return jsonResponse({
+            members: [{ id: 'm1', name: 'Ada', email: 'ada@example.com', role: 'Owner' }],
+            pendingInvitations: [],
+          })
+        }
+        if (url.includes('/members/') && url.endsWith('/role') && init?.method === 'POST') {
+          return jsonResponse({ error: 'lastOwner' }, 409)
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Üyeler' }))
+    fireEvent.change(await screen.findByLabelText('Rol ada@example.com'), { target: { value: 'Viewer' } })
+    expect(await screen.findByText('Kurumda en az bir Sahip kalmalı.')).toBeInTheDocument()
+  })
+
+  it('App_WhenSignedInOpensInvite_AsksToSignOut', async () => {
+    window.history.replaceState({}, '', '/?davet=invite-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({
+            accessToken: 'token',
+            organizationName: 'Boreas',
+            tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Owner',
+          })
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    expect(await screen.findByText('Daveti kabul etmek için önce çıkış yapın.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Daveti kabul et' })).not.toBeInTheDocument()
+  })
+
+  it('App_WhenInviteAcceptRateLimited_ShowsRetryLater', async () => {
+    window.history.replaceState({}, '', '/?davet=invite-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({ error: 'unauthorized' }, 401)
+        }
+        if (url.includes('/invites/') && init?.method !== 'POST') {
+          return jsonResponse({ organizationName: 'Boreas', email: 'can@example.com', role: 'Sales' })
+        }
+        if (url.includes('/invites/') && init?.method === 'POST') {
+          return jsonResponse({ error: 'rateLimited' }, 429)
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText('Ad'), { target: { value: 'Can' } })
+    fireEvent.change(screen.getByLabelText('Parola'), { target: { value: 'password1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Katıl' }))
+    expect(await screen.findByText('Daha sonra yeniden deneyin.')).toBeInTheDocument()
+  })
+
+  it('App_WhenInviteCopyFails_ShowsSelectAndCopy', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      configurable: true,
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({
+            accessToken: 'token',
+            organizationName: 'Boreas',
+            tenantId: '11111111-1111-1111-1111-111111111111',
+            role: 'Owner',
+          })
+        }
+        if (url.endsWith('/members')) {
+          return jsonResponse({
+            members: [{ id: 'm1', name: 'Ada', email: 'ada@example.com', role: 'Owner' }],
+            pendingInvitations: [{ id: 'i1', email: 'can@example.com', role: 'Sales', token: 'invite-token' }],
+          })
+        }
+        return jsonResponse({ error: 'notFound' }, 404)
+      }),
+    )
+
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Üyeler' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Bağlantıyı kopyala' }))
+    expect(await screen.findByText('Bağlantıyı seçip kopyalayın.')).toBeInTheDocument()
+    expect(screen.getByText(/davet=invite-token/)).toBeInTheDocument()
   })
 })

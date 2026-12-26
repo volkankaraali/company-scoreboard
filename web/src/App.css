@@ -45,12 +45,21 @@ body {
 }
 
 .shell input,
+.shell select,
 .shell button {
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
   font: inherit;
   padding: 0.5rem 0.75rem;
+}
+
+.shell ul {
+  padding-left: 1.25rem;
+}
+
+.shell li {
+  margin: 0 0 0.75rem;
 }
 
 .shell:focus {
