@@ -168,6 +168,14 @@ internal sealed class InMemoryIdentityStore : IIdentityStore
 
     public Task AddInvitationAsync(Invitation invitation, CancellationToken cancellationToken)
     {
+        if (Invitations.Any(existing =>
+                existing.TenantId == invitation.TenantId &&
+                existing.Email.Equals(invitation.Email) &&
+                existing.Status == Invitation.Pending))
+        {
+            throw new EmailTakenException();
+        }
+
         Invitations.Add(invitation);
         return Task.CompletedTask;
     }

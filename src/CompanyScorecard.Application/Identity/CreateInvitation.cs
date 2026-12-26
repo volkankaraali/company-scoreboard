@@ -65,7 +65,15 @@ public sealed class CreateInvitation
             return IdentityResult<CreatedInvitation>.Fail(IdentityOutcome.InvalidInput);
         }
 
-        await _store.AddInvitationAsync(invitation!, cancellationToken);
+        try
+        {
+            await _store.AddInvitationAsync(invitation!, cancellationToken);
+        }
+        catch (EmailTakenException)
+        {
+            return IdentityResult<CreatedInvitation>.Fail(IdentityOutcome.EmailTaken);
+        }
+
         await _store.AppendEventAsync(
             EventLogEntry.InvitationCreated(Guid.NewGuid(), _tenant.TenantId, access.Owner.Email.Value, _clock.UtcNow),
             cancellationToken);

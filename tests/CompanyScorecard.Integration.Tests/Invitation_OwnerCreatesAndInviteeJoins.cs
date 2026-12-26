@@ -84,6 +84,31 @@ public class Invitation_OwnerCreatesAndInviteeJoins : IAsyncLifetime
         Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.OK));
         Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.NotFound));
     }
+
+    [Fact]
+    public async Task Invitation_ConcurrentCreatesForSameEmail_ReturnEmailTakenWithoutServerError()
+    {
+        var ownerClient = _host.CreateClient();
+        var created = await IdentityApi.CreateOrganizationAsync(ownerClient, "Boreas", "Ada", "ada@example.com", "password1");
+        var ownerSession = await created.Content.ReadFromJsonAsync<SessionBody>();
+        IdentityTestHost.UseBearer(ownerClient, ownerSession!.AccessToken);
+        var secondOwner = _host.CreateClient();
+        IdentityTestHost.UseBearer(secondOwner, ownerSession.AccessToken);
+
+        var first = ownerClient.PostAsJsonAsync("/invitations", new { email = "race@example.com", role = "Sales" });
+        var second = secondOwner.PostAsJsonAsync("/invitations", new { email = "race@example.com", role = "Viewer" });
+        var results = await Task.WhenAll(first, second);
+
+        Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(1, results.Count(response => response.StatusCode == HttpStatusCode.Conflict));
+        var conflict = results.Single(response => response.StatusCode == HttpStatusCode.Conflict);
+        var conflictBody = await conflict.Content.ReadAsStringAsync();
+        Assert.Contains("emailTaken", conflictBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("Exception", conflictBody, StringComparison.OrdinalIgnoreCase);
+        var members = await ownerClient.GetFromJsonAsync<MembersBody>("/members");
+        Assert.Equal(1, members!.PendingInvitations.Count(invite => invite.Email == "race@example.com"));
+        Assert.DoesNotContain(members.Members, member => member.Email == "race@example.com");
+    }
 }
 
 internal sealed record CreatedInviteBody(

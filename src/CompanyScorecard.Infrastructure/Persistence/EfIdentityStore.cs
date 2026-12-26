@@ -204,7 +204,14 @@ public sealed class EfIdentityStore : IIdentityStore
     public async Task AddInvitationAsync(Invitation invitation, CancellationToken cancellationToken)
     {
         _db.Invitations.Add(ToRecord(invitation));
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new EmailTakenException();
+        }
     }
 
     public async Task<IReadOnlyList<Invitation>> ListPendingInvitationsAsync(DateTimeOffset now, CancellationToken cancellationToken)
