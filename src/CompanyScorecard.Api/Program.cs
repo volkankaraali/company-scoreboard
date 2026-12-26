@@ -33,6 +33,12 @@ builder.Services.AddScoped<SignOut>();
 builder.Services.AddScoped<RefreshSession>();
 builder.Services.AddScoped<GetCurrentOrganization>();
 builder.Services.AddScoped<GetOrganization>();
+builder.Services.AddScoped<CreateInvitation>();
+builder.Services.AddScoped<ListMembers>();
+builder.Services.AddScoped<RevokeInvitation>();
+builder.Services.AddScoped<ChangeMemberRole>();
+builder.Services.AddScoped<GetInvitation>();
+builder.Services.AddScoped<AcceptInvitation>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -76,8 +82,11 @@ app.Use(async (context, next) =>
 {
     await next();
     var path = context.Request.Path;
-    var organizationRead = path.StartsWithSegments("/organization") || path.StartsWithSegments("/organizations");
-    if (!organizationRead)
+    var protectedRead = path.StartsWithSegments("/organization") ||
+        path.StartsWithSegments("/organizations") ||
+        path.StartsWithSegments("/members") ||
+        path.StartsWithSegments("/invitations");
+    if (!protectedRead)
     {
         return;
     }
@@ -157,6 +166,47 @@ app.MapGet("/organizations/{id:guid}", async (Guid id, GetOrganization handler, 
     return ToOrganizationResult(result);
 }).RequireAuthorization();
 
+app.MapGet("/members", async (ListMembers handler, CancellationToken cancellationToken) =>
+{
+    var result = await handler.HandleAsync(cancellationToken);
+    return ToMembersResult(result);
+}).RequireAuthorization();
+
+app.MapPost("/invitations", async (CreateInvitationCommand command, CreateInvitation handler, CancellationToken cancellationToken) =>
+{
+    var result = await handler.HandleAsync(command, cancellationToken);
+    return ToInvitationCreateResult(result);
+}).RequireAuthorization();
+
+app.MapPost("/invitations/{id:guid}/revoke", async (Guid id, RevokeInvitation handler, CancellationToken cancellationToken) =>
+{
+    var result = await handler.HandleAsync(id, cancellationToken);
+    return result.Outcome == IdentityOutcome.Success
+        ? Results.NoContent()
+        : ToForbiddenOrMissing(result.Outcome);
+}).RequireAuthorization();
+
+app.MapPost("/members/{id:guid}/role", async (Guid id, ChangeMemberRoleCommand command, ChangeMemberRole handler, CancellationToken cancellationToken) =>
+{
+    var result = await handler.HandleAsync(command with { MemberId = id }, cancellationToken);
+    return ToMemberRoleResult(result);
+}).RequireAuthorization();
+
+app.MapGet("/invites/{token}", async (string token, GetInvitation handler, CancellationToken cancellationToken) =>
+{
+    var result = await handler.HandleAsync(token, cancellationToken);
+    return result.Outcome == IdentityOutcome.Success && result.Value is { } preview
+        ? Results.Json(new { organizationName = preview.OrganizationName, email = preview.Email, role = preview.Role })
+        : Results.Json(new { error = "inviteUnavailable" }, statusCode: StatusCodes.Status404NotFound);
+});
+
+app.MapPost("/invites/{token}/accept", async (string token, AcceptInvitationCommand command, AcceptInvitation handler, HttpContext http, CancellationToken cancellationToken) =>
+{
+    var caller = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    var result = await handler.HandleAsync(command with { Token = token, CallerKey = caller }, cancellationToken);
+    return ToAcceptResult(result, http);
+});
+
 app.Run();
 
 static IResult ToSessionResult(IdentityResult<SessionTokens> result, HttpContext http)
@@ -175,6 +225,7 @@ static IResult ToSessionResult(IdentityResult<SessionTokens> result, HttpContext
             accessToken = session.AccessToken,
             organizationName = session.OrganizationName,
             tenantId = session.TenantId,
+            role = session.Role,
         });
     }
 
@@ -185,6 +236,61 @@ static IResult ToSessionResult(IdentityResult<SessionTokens> result, HttpContext
         _ => Results.Json(new { error = "signInFailed" }, statusCode: StatusCodes.Status401Unauthorized),
     };
 }
+
+static IResult ToAcceptResult(IdentityResult<SessionTokens> result, HttpContext http)
+{
+    if (result.Outcome == IdentityOutcome.Success)
+    {
+        return ToSessionResult(result, http);
+    }
+
+    return result.Outcome switch
+    {
+        IdentityOutcome.InvalidInput => Results.Json(new { error = "invalid" }, statusCode: StatusCodes.Status400BadRequest),
+        IdentityOutcome.RateLimited => Results.Json(new { error = "rateLimited" }, statusCode: StatusCodes.Status429TooManyRequests),
+        _ => Results.Json(new { error = "inviteUnavailable" }, statusCode: StatusCodes.Status404NotFound),
+    };
+}
+
+static IResult ToMembersResult(IdentityResult<MembersView> result) =>
+    result.Outcome == IdentityOutcome.Success && result.Value is { } members
+        ? Results.Json(new
+        {
+            members = members.Members.Select(member => new { id = member.Id, name = member.Name, email = member.Email, role = member.Role }),
+            pendingInvitations = members.PendingInvitations.Select(invite => new
+            {
+                id = invite.Id,
+                email = invite.Email,
+                role = invite.Role,
+                token = invite.TokenSecret,
+            }),
+        })
+        : ToForbiddenOrMissing(result.Outcome);
+
+static IResult ToInvitationCreateResult(IdentityResult<CreatedInvitation> result) =>
+    result.Outcome switch
+    {
+        IdentityOutcome.Success when result.Value is { } created =>
+            Results.Json(new { id = created.Id, email = created.Email, role = created.Role, token = created.TokenSecret }),
+        IdentityOutcome.InvalidInput => Results.Json(new { error = "invalid" }, statusCode: StatusCodes.Status400BadRequest),
+        IdentityOutcome.EmailTaken => Results.Json(new { error = "emailTaken" }, statusCode: StatusCodes.Status409Conflict),
+        _ => ToForbiddenOrMissing(result.Outcome),
+    };
+
+static IResult ToMemberRoleResult(IdentityResult<MemberView> result) =>
+    result.Outcome switch
+    {
+        IdentityOutcome.Success when result.Value is { } member =>
+            Results.Json(new { id = member.Id, name = member.Name, email = member.Email, role = member.Role }),
+        IdentityOutcome.InvalidInput => Results.Json(new { error = "invalid" }, statusCode: StatusCodes.Status400BadRequest),
+        IdentityOutcome.LastOwner => Results.Json(new { error = "lastOwner" }, statusCode: StatusCodes.Status409Conflict),
+        _ => ToForbiddenOrMissing(result.Outcome),
+    };
+
+static IResult ToForbiddenOrMissing(IdentityOutcome outcome) =>
+    outcome == IdentityOutcome.MissingTenant
+        ? Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized)
+        : Results.Json(new { error = "notFound" }, statusCode: StatusCodes.Status404NotFound);
 
 static IResult ToOrganizationResult(IdentityResult<OrganizationView> result) =>
     result.Outcome switch

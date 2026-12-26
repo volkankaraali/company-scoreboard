@@ -34,12 +34,7 @@ public sealed class RefreshSession
         }
 
         await _store.DeleteRefreshTokenAsync(stored.TokenHash, cancellationToken);
-        var access = _tokens.IssueAccessToken(user.Id, user.TenantId, user.Role);
-        var nextRefresh = _tokens.CreateRefreshToken();
-        await _store.SaveRefreshTokenAsync(
-            new StoredRefreshToken(user.Id, user.TenantId, _tokens.HashRefreshToken(nextRefresh), _clock.UtcNow),
-            cancellationToken);
         return IdentityResult<SessionTokens>.Ok(
-            new SessionTokens(access.Value, access.ExpiresAt, nextRefresh, user.Id, user.TenantId, organization.Name));
+            await SessionIssuer.IssueAsync(_store, _tokens, _clock, user, organization, cancellationToken));
     }
 }

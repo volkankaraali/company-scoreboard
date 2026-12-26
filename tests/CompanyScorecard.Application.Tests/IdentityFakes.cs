@@ -39,9 +39,12 @@ internal sealed class InMemoryIdentityStore : IIdentityStore
 {
     public List<Organization> Organizations { get; } = [];
     public List<User> Users { get; } = [];
+    public List<Invitation> Invitations { get; } = [];
     public List<EventLogEntry> Events { get; } = [];
     public Dictionary<string, SignInLockout> Lockouts { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, InviteAcceptLockout> InviteLockouts { get; } = new(StringComparer.Ordinal);
     public List<StoredRefreshToken> RefreshTokens { get; } = [];
+    public Guid? TenantFilter { get; set; }
 
     public Task<bool> EmailExistsAsync(EmailAddress email, CancellationToken cancellationToken) =>
         Task.FromResult(Users.Any(user => user.Email.Equals(email)));
@@ -55,6 +58,17 @@ internal sealed class InMemoryIdentityStore : IIdentityStore
 
         Organizations.Add(organization);
         Users.Add(owner);
+        return Task.CompletedTask;
+    }
+
+    public Task AddUserAsync(User user, CancellationToken cancellationToken)
+    {
+        if (Users.Any(existing => existing.Email.Equals(user.Email)))
+        {
+            throw new EmailTakenException();
+        }
+
+        Users.Add(user);
         return Task.CompletedTask;
     }
 
@@ -111,6 +125,106 @@ internal sealed class InMemoryIdentityStore : IIdentityStore
     public Task DeleteRefreshTokensForUserAsync(Guid userId, CancellationToken cancellationToken)
     {
         RefreshTokens.RemoveAll(token => token.UserId == userId);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<User>> ListMembersAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<User> members = TenantFilter is { } tenantId
+            ? Users.Where(user => user.TenantId == tenantId).ToList()
+            : Users.ToList();
+        return Task.FromResult(members);
+    }
+
+    public Task<int> CountOwnersAsync(Guid tenantId, CancellationToken cancellationToken) =>
+        Task.FromResult(Users.Count(user => user.TenantId == tenantId && Role.IsOwner(user.Role)));
+
+    public Task SaveUserAsync(User user, CancellationToken cancellationToken)
+    {
+        var index = Users.FindIndex(existing => existing.Id == user.Id);
+        if (index >= 0)
+        {
+            Users[index] = user;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> PendingInvitationExistsAsync(Guid tenantId, EmailAddress email, CancellationToken cancellationToken) =>
+        Task.FromResult(Invitations.Any(invitation =>
+            invitation.TenantId == tenantId &&
+            invitation.Email.Equals(email) &&
+            invitation.Status == Invitation.Pending));
+
+    public Task<Invitation?> FindPendingInvitationByEmailAsync(Guid tenantId, EmailAddress email, CancellationToken cancellationToken) =>
+        Task.FromResult(Invitations.SingleOrDefault(invitation =>
+            invitation.TenantId == tenantId &&
+            invitation.Email.Equals(email) &&
+            invitation.Status == Invitation.Pending));
+
+    public Task AddInvitationAsync(Invitation invitation, CancellationToken cancellationToken)
+    {
+        Invitations.Add(invitation);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<Invitation>> ListPendingInvitationsAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Invitation> pending = Invitations
+            .Where(invitation => invitation.IsPending(now) && (TenantFilter is null || invitation.TenantId == TenantFilter))
+            .ToList();
+        return Task.FromResult(pending);
+    }
+
+    public Task<Invitation?> FindInvitationByIdAsync(Guid invitationId, CancellationToken cancellationToken) =>
+        Task.FromResult(Invitations.SingleOrDefault(invitation =>
+            invitation.Id == invitationId && (TenantFilter is null || invitation.TenantId == TenantFilter)));
+
+    public Task<Invitation?> FindInvitationByTokenHashAsync(string tokenHash, CancellationToken cancellationToken) =>
+        Task.FromResult(Invitations.SingleOrDefault(invitation => invitation.TokenHash == tokenHash));
+
+    public Task SaveInvitationAsync(Invitation invitation, CancellationToken cancellationToken)
+    {
+        var index = Invitations.FindIndex(existing => existing.Id == invitation.Id);
+        if (index >= 0)
+        {
+            Invitations[index] = invitation;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> TryConsumeInvitationAndAddUserAsync(Invitation invitation, User user, CancellationToken cancellationToken)
+    {
+        if (Users.Any(existing => existing.Email.Equals(user.Email)))
+        {
+            return Task.FromResult(false);
+        }
+
+        var stored = Invitations.SingleOrDefault(existing => existing.Id == invitation.Id);
+        if (stored is null || stored.Status != Invitation.Pending)
+        {
+            return Task.FromResult(false);
+        }
+
+        Users.Add(user);
+        return Task.FromResult(true);
+    }
+
+    public Task<InviteAcceptLockout> GetInviteAcceptLockoutAsync(string key, CancellationToken cancellationToken)
+    {
+        if (!InviteLockouts.TryGetValue(key, out var lockout))
+        {
+            lockout = InviteAcceptLockout.Start(key);
+            InviteLockouts[key] = lockout;
+        }
+
+        return Task.FromResult(lockout);
+    }
+
+    public Task SaveInviteAcceptLockoutAsync(InviteAcceptLockout lockout, CancellationToken cancellationToken)
+    {
+        InviteLockouts[lockout.Key] = lockout;
         return Task.CompletedTask;
     }
 }

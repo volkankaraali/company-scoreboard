@@ -52,13 +52,8 @@ public sealed class SignIn
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.SignInFailed);
         }
 
-        var access = _tokens.IssueAccessToken(user.Id, user.TenantId, user.Role);
-        var refresh = _tokens.CreateRefreshToken();
-        await _store.SaveRefreshTokenAsync(
-            new StoredRefreshToken(user.Id, user.TenantId, _tokens.HashRefreshToken(refresh), _clock.UtcNow),
-            cancellationToken);
         return IdentityResult<SessionTokens>.Ok(
-            new SessionTokens(access.Value, access.ExpiresAt, refresh, user.Id, user.TenantId, organization.Name));
+            await SessionIssuer.IssueAsync(_store, _tokens, _clock, user, organization, cancellationToken));
     }
 
     private async Task RecordFailureAsync(string? email, CancellationToken cancellationToken)

@@ -48,17 +48,8 @@ public sealed class CreateOrganization
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.EmailTaken);
         }
 
-        return IdentityResult<SessionTokens>.Ok(await IssueSessionAsync(owner!, organization, cancellationToken));
-    }
-
-    private async Task<SessionTokens> IssueSessionAsync(User user, Organization organization, CancellationToken cancellationToken)
-    {
-        var access = _tokens.IssueAccessToken(user.Id, user.TenantId, user.Role);
-        var refresh = _tokens.CreateRefreshToken();
-        await _store.SaveRefreshTokenAsync(
-            new StoredRefreshToken(user.Id, user.TenantId, _tokens.HashRefreshToken(refresh), _clock.UtcNow),
-            cancellationToken);
-        return new SessionTokens(access.Value, access.ExpiresAt, refresh, user.Id, user.TenantId, organization.Name);
+        return IdentityResult<SessionTokens>.Ok(
+            await SessionIssuer.IssueAsync(_store, _tokens, _clock, owner!, organization, cancellationToken));
     }
 }
 

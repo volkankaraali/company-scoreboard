@@ -18,6 +18,8 @@ public sealed class ScorecardDbContext : DbContext
     public DbSet<EventLogRecord> EventLog => Set<EventLogRecord>();
     public DbSet<SignInLockoutRecord> SignInLockouts => Set<SignInLockoutRecord>();
     public DbSet<RefreshTokenRecord> RefreshTokens => Set<RefreshTokenRecord>();
+    public DbSet<InvitationRecord> Invitations => Set<InvitationRecord>();
+    public DbSet<InviteAcceptLockoutRecord> InviteAcceptLockouts => Set<InviteAcceptLockoutRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -63,6 +65,29 @@ public sealed class ScorecardDbContext : DbContext
             entity.ToTable("refresh_tokens");
             entity.HasKey(x => x.TokenHash);
             entity.Property(x => x.TokenHash).HasMaxLength(128);
+        });
+
+        modelBuilder.Entity<InvitationRecord>(entity =>
+        {
+            entity.ToTable("invitations");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Email).HasMaxLength(320).IsRequired();
+            entity.Property(x => x.Role).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
+            entity.HasIndex(x => x.TokenHash).IsUnique();
+            entity.Property(x => x.TokenSecret).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.HasIndex(x => new { x.TenantId, x.Email })
+                .IsUnique()
+                .HasFilter("\"Status\" = 'Pending'");
+            entity.HasQueryFilter(x => _tenant.HasTenant && x.TenantId == _tenant.TenantId);
+        });
+
+        modelBuilder.Entity<InviteAcceptLockoutRecord>(entity =>
+        {
+            entity.ToTable("invite_accept_lockouts");
+            entity.HasKey(x => x.Key);
+            entity.Property(x => x.Key).HasMaxLength(200);
         });
     }
 
@@ -115,4 +140,24 @@ public sealed class RefreshTokenRecord
     public Guid UserId { get; set; }
     public Guid TenantId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class InvitationRecord
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public string Email { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public string TokenHash { get; set; } = string.Empty;
+    public string TokenSecret { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public string Status { get; set; } = string.Empty;
+}
+
+public sealed class InviteAcceptLockoutRecord
+{
+    public string Key { get; set; } = string.Empty;
+    public int FailureCount { get; set; }
+    public DateTimeOffset? LockedUntil { get; set; }
 }
