@@ -432,6 +432,27 @@ describe('App', () => {
     expect(await screen.findByText('Bu davet kullanılamıyor.')).toBeInTheDocument()
   })
 
+  it('App_WhenInvitePreviewRateLimited_ShowsRetryLater', async () => {
+    window.history.replaceState({}, '', '/?davet=guess-token')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo) => {
+        const url = String(input)
+        if (url.endsWith('/availability')) {
+          return jsonResponse({ status: 'available' })
+        }
+        if (url.endsWith('/session/refresh')) {
+          return jsonResponse({ error: 'unauthorized' }, 401)
+        }
+        return jsonResponse({ error: 'rateLimited' }, 429)
+      }),
+    )
+
+    render(<App />)
+    expect(await screen.findByText('Daha sonra yeniden deneyin.')).toBeInTheDocument()
+    expect(screen.queryByText('Bu davet kullanılamıyor.')).not.toBeInTheDocument()
+  })
+
   it('App_WhenInviteFormInvalid_ShowsCheckDetails', async () => {
     vi.stubGlobal(
       'fetch',

@@ -192,12 +192,18 @@ app.MapPost("/members/{id:guid}/role", async (Guid id, ChangeMemberRoleCommand c
     return ToMemberRoleResult(result);
 }).RequireAuthorization();
 
-app.MapGet("/invites/{token}", async (string token, GetInvitation handler, CancellationToken cancellationToken) =>
+app.MapGet("/invites/{token}", async (string token, GetInvitation handler, HttpContext http, CancellationToken cancellationToken) =>
 {
-    var result = await handler.HandleAsync(token, cancellationToken);
-    return result.Outcome == IdentityOutcome.Success && result.Value is { } preview
-        ? Results.Json(new { organizationName = preview.OrganizationName, email = preview.Email, role = preview.Role })
-        : Results.Json(new { error = "inviteUnavailable" }, statusCode: StatusCodes.Status404NotFound);
+    var caller = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    var result = await handler.HandleAsync(token, caller, cancellationToken);
+    return result.Outcome switch
+    {
+        IdentityOutcome.Success when result.Value is { } preview =>
+            Results.Json(new { organizationName = preview.OrganizationName, email = preview.Email, role = preview.Role }),
+        IdentityOutcome.RateLimited =>
+            Results.Json(new { error = "rateLimited" }, statusCode: StatusCodes.Status429TooManyRequests),
+        _ => Results.Json(new { error = "inviteUnavailable" }, statusCode: StatusCodes.Status404NotFound),
+    };
 });
 
 app.MapPost("/invites/{token}/accept", async (string token, AcceptInvitationCommand command, AcceptInvitation handler, HttpContext http, CancellationToken cancellationToken) =>

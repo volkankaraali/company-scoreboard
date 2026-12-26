@@ -136,6 +136,10 @@ function App() {
           if (cancelled) {
             return
           }
+          if (previewResponse.status === 429) {
+            setState('inviteRateLimited')
+            return
+          }
           if (!previewResponse.ok) {
             setState('inviteInvalid')
             return
