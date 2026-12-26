@@ -20,6 +20,8 @@ public sealed class HttpTenantContext : ITenantContext
 
     public Guid UserId => TryRead(out var userId, out _) ? userId : Guid.Empty;
 
+    public string Role => TryRead(out _, out _) ? ReadRole() : string.Empty;
+
     private bool TryRead(out Guid userId, out Guid tenantId)
     {
         userId = Guid.Empty;
@@ -34,4 +36,7 @@ public sealed class HttpTenantContext : ITenantContext
         var tenant = user.FindFirstValue(JwtTokenIssuer.TenantClaim);
         return Guid.TryParse(subject, out userId) && Guid.TryParse(tenant, out tenantId);
     }
+
+    private string ReadRole() =>
+        _http.HttpContext?.User.FindFirstValue(ClaimTypes.Role) ?? string.Empty;
 }

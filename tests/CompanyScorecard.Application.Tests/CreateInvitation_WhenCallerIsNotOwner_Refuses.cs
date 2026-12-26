@@ -13,7 +13,7 @@ public class CreateInvitation_WhenCallerIsNotOwner_Refuses
         EmailAddress.TryCreate("sales@example.com", out var email);
         User.TryCreate(Guid.NewGuid(), Guid.NewGuid(), "Can", email!, "hash:password1", Role.Sales, out var sales);
         store.Users.Add(sales!);
-        var tenant = new FakeTenantContext { HasTenant = true, TenantId = sales!.TenantId, UserId = sales.Id };
+        var tenant = new FakeTenantContext { HasTenant = true, TenantId = sales!.TenantId, UserId = sales.Id, Role = Role.Sales };
         var handler = new CreateInvitation(store, tenant, new FakeTokenIssuer(), new FixedClock());
 
         var result = await handler.HandleAsync(new CreateInvitationCommand("new@example.com", Role.Viewer), CancellationToken.None);

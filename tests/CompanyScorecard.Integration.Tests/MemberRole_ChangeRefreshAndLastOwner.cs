@@ -40,13 +40,27 @@ public class MemberRole_ChangeRefreshAndLastOwner : IAsyncLifetime
 
         var listed = await ownerClient.GetFromJsonAsync<MembersBody>("/members");
         var salesId = listed!.Members.Single(member => member.Email == "can@example.com").Id;
-        var changed = await ownerClient.PostAsJsonAsync($"/members/{salesId}/role", new { role = "Finance" });
-        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var promote = await ownerClient.PostAsJsonAsync($"/members/{salesId}/role", new { role = "Owner" });
+        Assert.Equal(HttpStatusCode.OK, promote.StatusCode);
+        var staleMembers = await sales.GetAsync("/members");
+        Assert.Equal(HttpStatusCode.NotFound, staleMembers.StatusCode);
+
+        var refreshedOwner = await sales.PostAsync("/session/refresh", content: null);
+        var ownerAfterRefresh = await refreshedOwner.Content.ReadFromJsonAsync<SessionBody>();
+        Assert.Equal("Owner", ownerAfterRefresh?.Role);
+        IdentityTestHost.UseBearer(sales, ownerAfterRefresh!.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await sales.GetAsync("/members")).StatusCode);
+
+        var demote = await ownerClient.PostAsJsonAsync($"/members/{salesId}/role", new { role = "Finance" });
+        Assert.Equal(HttpStatusCode.OK, demote.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await sales.GetAsync("/members")).StatusCode);
 
         var stale = await sales.GetAsync("/organization");
         Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
         var refreshed = await sales.PostAsync("/session/refresh", content: null);
         var refreshedSession = await refreshed.Content.ReadFromJsonAsync<SessionBody>();
         Assert.Equal("Finance", refreshedSession?.Role);
+        IdentityTestHost.UseBearer(sales, refreshedSession!.AccessToken);
+        Assert.Equal(HttpStatusCode.NotFound, (await sales.GetAsync("/members")).StatusCode);
     }
 }

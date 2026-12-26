@@ -15,7 +15,7 @@ public class ChangeMemberRole_WhenLastOwner_Refuses
         User.TryCreateOwner(Guid.NewGuid(), tenantId, "Ada", email!, "hash:password1", out var owner);
         store.Users.Add(owner!);
         store.TenantFilter = tenantId;
-        var tenant = new FakeTenantContext { HasTenant = true, TenantId = tenantId, UserId = owner!.Id };
+        var tenant = new FakeTenantContext { HasTenant = true, TenantId = tenantId, UserId = owner!.Id, Role = Role.Owner };
         var handler = new ChangeMemberRole(store, tenant, new FixedClock());
 
         var result = await handler.HandleAsync(new ChangeMemberRoleCommand(owner.Id, Role.Viewer), CancellationToken.None);

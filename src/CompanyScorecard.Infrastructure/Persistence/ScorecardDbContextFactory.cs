@@ -19,5 +19,6 @@ public sealed class ScorecardDbContextFactory : IDesignTimeDbContextFactory<Scor
         public bool HasTenant => false;
         public Guid TenantId => Guid.Empty;
         public Guid UserId => Guid.Empty;
+        public string Role => string.Empty;
     }
 }

@@ -83,7 +83,7 @@ internal static class OwnerAccess
         }
 
         var user = await store.FindUserByIdAsync(tenant.UserId, cancellationToken);
-        if (user is null || user.TenantId != tenant.TenantId || !Role.IsOwner(user.Role))
+        if (user is null || user.TenantId != tenant.TenantId || !Role.IsOwner(tenant.Role))
         {
             await store.AppendEventAsync(
                 EventLogEntry.MemberActionRefused(Guid.NewGuid(), "authenticated", clock.UtcNow),
