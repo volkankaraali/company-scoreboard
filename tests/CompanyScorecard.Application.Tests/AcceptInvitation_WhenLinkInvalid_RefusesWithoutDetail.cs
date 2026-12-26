@@ -18,5 +18,7 @@ public class AcceptInvitation_WhenLinkInvalid_RefusesWithoutDetail
         Assert.Equal(IdentityOutcome.NotFound, result.Outcome);
         Assert.Null(result.Value);
         Assert.Empty(store.Users);
+        Assert.Contains(store.Events, entry => entry.EventType == "InvitationActionRefused");
+        Assert.DoesNotContain(store.Events, entry => entry.Detail.Contains("unknown-token", StringComparison.Ordinal));
     }
 }

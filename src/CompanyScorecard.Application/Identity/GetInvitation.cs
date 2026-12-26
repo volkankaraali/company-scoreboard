@@ -1,3 +1,5 @@
+using CompanyScorecard.Domain;
+
 namespace CompanyScorecard.Application.Identity;
 
 public sealed class GetInvitation
@@ -17,22 +19,30 @@ public sealed class GetInvitation
     {
         if (string.IsNullOrWhiteSpace(token))
         {
-            return IdentityResult<InvitationPreview>.Fail(IdentityOutcome.NotFound);
+            return await RefuseAsync(cancellationToken);
         }
 
         var invitation = await _store.FindInvitationByTokenHashAsync(_tokens.HashRefreshToken(token), cancellationToken);
         if (invitation is null || !invitation.IsPending(_clock.UtcNow))
         {
-            return IdentityResult<InvitationPreview>.Fail(IdentityOutcome.NotFound);
+            return await RefuseAsync(cancellationToken);
         }
 
         var organization = await _store.FindOrganizationForSessionAsync(invitation.TenantId, cancellationToken);
         if (organization is null)
         {
-            return IdentityResult<InvitationPreview>.Fail(IdentityOutcome.NotFound);
+            return await RefuseAsync(cancellationToken);
         }
 
         return IdentityResult<InvitationPreview>.Ok(
             new InvitationPreview(organization.Name, invitation.Email.Value, invitation.Role));
+    }
+
+    private async Task<IdentityResult<InvitationPreview>> RefuseAsync(CancellationToken cancellationToken)
+    {
+        await _store.AppendEventAsync(
+            EventLogEntry.InvitationActionRefused(Guid.NewGuid(), _clock.UtcNow),
+            cancellationToken);
+        return IdentityResult<InvitationPreview>.Fail(IdentityOutcome.NotFound);
     }
 }

@@ -31,12 +31,14 @@ public sealed class AcceptInvitation
         if (linkLock.IsLocked(now) || callerLock.IsLocked(now))
         {
             await RecordFailureAsync(linkLock, callerLock, now, cancellationToken);
+            await RefuseAsync(cancellationToken);
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.RateLimited);
         }
 
         if (!User.IsPasswordLongEnough(command.Password))
         {
             await RecordFailureAsync(linkLock, callerLock, now, cancellationToken);
+            await RefuseAsync(cancellationToken);
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.InvalidInput);
         }
 
@@ -46,6 +48,7 @@ public sealed class AcceptInvitation
         if (invitation is null || !invitation.IsPending(now))
         {
             await RecordFailureAsync(linkLock, callerLock, now, cancellationToken);
+            await RefuseAsync(cancellationToken);
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.NotFound);
         }
 
@@ -53,6 +56,7 @@ public sealed class AcceptInvitation
         if (!User.TryCreate(Guid.NewGuid(), invitation.TenantId, command.Name, invitation.Email, passwordHash, invitation.Role, out var user))
         {
             await RecordFailureAsync(linkLock, callerLock, now, cancellationToken);
+            await RefuseAsync(cancellationToken);
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.InvalidInput);
         }
 
@@ -61,12 +65,14 @@ public sealed class AcceptInvitation
             !await _store.TryConsumeInvitationAndAddUserAsync(invitation, user!, cancellationToken))
         {
             await RecordFailureAsync(linkLock, callerLock, now, cancellationToken);
+            await RefuseAsync(cancellationToken);
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.NotFound);
         }
 
         var organization = await _store.FindOrganizationForSessionAsync(invitation.TenantId, cancellationToken);
         if (organization is null)
         {
+            await RefuseAsync(cancellationToken);
             return IdentityResult<SessionTokens>.Fail(IdentityOutcome.NotFound);
         }
 
@@ -92,4 +98,9 @@ public sealed class AcceptInvitation
         await _store.SaveInviteAcceptLockoutAsync(linkLock, cancellationToken);
         await _store.SaveInviteAcceptLockoutAsync(callerLock, cancellationToken);
     }
+
+    private Task RefuseAsync(CancellationToken cancellationToken) =>
+        _store.AppendEventAsync(
+            EventLogEntry.InvitationActionRefused(Guid.NewGuid(), _clock.UtcNow),
+            cancellationToken);
 }

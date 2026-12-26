@@ -39,4 +39,7 @@ public sealed class EventLogEntry
 
     public static EventLogEntry MemberActionRefused(Guid id, string actor, DateTimeOffset occurredAt) =>
         new(id, tenantId: null, "AuthorizationViolation", actor, occurredAt, "member or invite action refused");
+
+    public static EventLogEntry InvitationActionRefused(Guid id, DateTimeOffset occurredAt) =>
+        new(id, tenantId: null, "InvitationActionRefused", "anonymous", occurredAt, "invitation action refused");
 }

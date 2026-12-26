@@ -36,6 +36,10 @@ public class Invitation_Events_AreAppendedWithoutSecrets : IAsyncLifetime
         var salesSession = await salesSignIn.Content.ReadFromJsonAsync<SessionBody>();
         IdentityTestHost.UseBearer(guest, salesSession!.AccessToken);
         await guest.GetAsync("/members");
+        var refusedPreview = await ownerClient.GetAsync("/invites/not-a-real-token");
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, refusedPreview.StatusCode);
+        var refusedAccept = await guest.PostAsJsonAsync("/invites/not-a-real-token/accept", new { name = "Can", password = "password1" });
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, refusedAccept.StatusCode);
 
         await using var connection = new NpgsqlConnection(_host.ConnectionString);
         await connection.OpenAsync();
@@ -61,5 +65,6 @@ public class Invitation_Events_AreAppendedWithoutSecrets : IAsyncLifetime
         Assert.Contains("InvitationRevoked", types);
         Assert.Contains("MemberRoleChanged", types);
         Assert.Contains("AuthorizationViolation", types);
+        Assert.Contains("InvitationActionRefused", types);
     }
 }
